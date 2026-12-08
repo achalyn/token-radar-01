@@ -2,72 +2,180 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Token Launch Radar</title>
-<link rel="stylesheet" href="app.css">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Launch Radar — pre-token protocols, ranked by implied launch value</title>
+<style>
+  :root {
+    --bg: #0e1116; --panel: #161b22; --panel2: #1c2330; --line: #2a3342;
+    --text: #e6e9ee; --muted: #9aa5b4; --faint: #6b7686;
+    --accent: #58a6ff; --green: #3fb950; --red: #f85149; --amber: #d29922;
+    --chip: #212a36; --good-bg: #12261a; --bad-bg: #2e1618; --warn-bg: #2b230f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px 60px; }
+  header { padding: 26px 0 6px; display: flex; flex-wrap: wrap; gap: 8px 24px;
+    align-items: baseline; justify-content: space-between; }
+  header h1 { font-size: 30px; margin: 0; letter-spacing: -0.5px; }
+  header .sub { color: var(--muted); max-width: 760px; margin: 4px 0 0; }
+  header .meta { color: var(--faint); font-size: 12px; text-align: right; line-height: 1.6; }
+  .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin: 18px 0; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .kpi .k { font-size: 11px; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+  .kpi .v { font-size: 26px; font-weight: 700; margin: 4px 0 2px; }
+  .kpi .d { font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .kpi .d b { color: var(--text); }
+  .strip { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 14px; font-size: 12.5px; color: var(--muted); margin: 12px 0; line-height: 1.7; }
+  .strip b { color: var(--text); }
+  .strip .ok { color: var(--green); } .strip .bad { color: var(--red); }
+  .note { background: var(--warn-bg); border: 1px solid #4a3a12; border-radius: 10px;
+    padding: 12px 16px; margin: 12px 0; font-size: 13px; color: #e8d9a8; line-height: 1.6; }
+  .note b { color: #fff; }
+  .ledger { margin: 14px 0; }
+  .ledger .bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; border: 1px solid var(--line); }
+  .ledger .bar div { height: 100%; }
+  .ledger .leg { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+  .ledger .leg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+  .never { background: var(--bad-bg); border: 1px solid #5a2226; border-radius: 10px;
+    padding: 12px 16px; margin: 12px 0; font-size: 13px; line-height: 1.6; }
+  .never b { color: #ffb3b0; }
+  section { margin-top: 26px; }
+  h2 { font-size: 17px; margin: 0 0 4px; }
+  .sec-sub { color: var(--muted); font-size: 12.5px; margin: 0 0 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr:hover td { background: #171d27; }
+  .mono { font-variant-numeric: tabular-nums; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 20px; font-size: 11px;
+    background: var(--chip); color: var(--muted); white-space: nowrap; }
+  .pill.farm { background: var(--good-bg); color: var(--green); font-weight: 700; }
+  .pill.thin { background: var(--warn-bg); color: var(--amber); font-weight: 700; }
+  .pill.skip { background: var(--bad-bg); color: var(--red); font-weight: 700; }
+  .pill.wl { background: #12233a; color: var(--accent); }
+  .pill.off { background: #2a2138; color: #c9a6ff; }
+  .pill.early { background: var(--chip); color: var(--muted); }
+  .up { color: var(--green); } .down { color: var(--red); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+  .controls input[type="search"], .controls select {
+    background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 10px; font-size: 13px; }
+  .controls input[type="search"] { min-width: 220px; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.active { background: #12325c; border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .scen { display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 12px 0; font-size: 13px; }
+  .scen label { color: var(--muted); }
+  .scen select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+  .scen input[type="range"] { width: 130px; accent-color: var(--accent); }
+  .statusline { color: var(--muted); font-size: 12.5px; margin: 8px 0; }
+  .detail { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; }
+  .detail h2 { font-size: 24px; }
+  .detail .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  .detail .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 16px; }
+  .detail .grid h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+  .bigval { font-size: 30px; font-weight: 700; }
+  .foot { color: var(--faint); font-size: 12px; margin-top: 30px; line-height: 1.7; }
+  .rowlink { cursor: pointer; }
+  .hidden { display: none !important; }
+  @media (max-width: 900px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .detail .grid { grid-template-columns: 1fr; }
+    header .meta { text-align: left; }
+  }
+</style>
 </head>
 <body>
-<header>
-  <h1>Token Launch Radar</h1>
-  <p id="subtitle"></p>
-  <p class="badges">
-    <span class="badge" id="badge-board"></span>
-    <span class="badge" id="badge-watch"></span>
-    <span class="badge" id="badge-comps"></span>
-  </p>
-</header>
+<div class="wrap" id="app">
+  <header>
+    <div>
+      <h1>Token Launch Radar</h1>
+      <p class="sub" id="subtitle"></p>
+    </div>
+    <div class="meta" id="headmeta"></div>
+  </header>
 
-<section class="method" aria-label="How a value is made">
-  <h2>How a value is made</h2>
-  <p><code>implied = exp(a + b &middot; ln TVL) &times; growth &times; age</code></p>
-  <p id="method-text"></p>
-  <p class="fine">A protocol is listed as <em>records no token</em> when its DefiLlama record carries no market cap, no CoinGecko id and no symbol. That is the record&rsquo;s word, never proof it has none: a protocol on this board may still have a token its record does not carry. Values are this radar&rsquo;s claim, not a prediction that a token is issued, or when.</p>
-</section>
+  <div class="kpis" id="kpis"></div>
+  <div class="strip" id="integrity"></div>
+  <div class="note" id="snapshot-note"></div>
 
-<section class="controls" aria-label="Filter the board">
-  <input id="q" type="search" placeholder="Search name or slug&hellip;" aria-label="Search name or slug">
-  <select id="cat" aria-label="Category"><option value="">All categories</option></select>
-  <select id="chain" aria-label="Chain"><option value="">All chains</option></select>
-  <select id="sort" aria-label="Sort by">
-    <option value="rank">Sort: rank</option>
-    <option value="implied">Sort: implied value</option>
-    <option value="tvl">Sort: TVL</option>
-    <option value="growth">Sort: 7d growth</option>
-    <option value="age">Sort: age</option>
-  </select>
-  <label class="check"><input id="watch" type="checkbox"> Watchlist only</label>
-  <span class="views">
-    <button id="view-board" class="on" type="button">Pre-token board</button>
-    <button id="view-live" type="button">Live tokens</button>
-  </span>
-</section>
+  <section class="ledger">
+    <h2>Protocol accounting</h2>
+    <p class="sec-sub" id="ledger-sub"></p>
+    <div class="bar" id="ledger-bar"></div>
+    <div class="leg" id="ledger-leg"></div>
+  </section>
+  <div class="never" id="never-ranked"></div>
 
-<table id="board">
-  <thead>
-    <tr>
-      <th data-k="rank">#</th>
-      <th data-k="name">Protocol</th>
-      <th data-k="cat">Category</th>
-      <th>Chains</th>
-      <th data-k="tvl">TVL</th>
-      <th data-k="growth">7d</th>
-      <th data-k="implied">Implied value</th>
-      <th data-k="age">Age</th>
-    </tr>
-  </thead>
-  <tbody id="rows"></tbody>
-</table>
-<p id="count"></p>
+  <section>
+    <h2>Out-of-sample evidence</h2>
+    <p class="sec-sub">A term is kept only if it lowers the held-out miss in <b>both</b> tests: leave-one-out, and walk-forward (tokens listed earlier price those listed later). The odds are the peers' record, not a forecast; the page never says a token will launch.</p>
+    <div id="evidence"></div>
+  </section>
 
-<section id="detail" hidden></section>
+  <section id="board-section">
+    <h2>Board</h2>
+    <div class="tabs controls" id="tabs"></div>
+    <div class="controls">
+      <input type="search" id="q" placeholder="Search name, slug, chain, category">
+      <select id="cat"><option value="">All categories</option></select>
+      <select id="chain"><option value="">All chains</option></select>
+      <select id="sort">
+        <option value="rank">Sort: rank</option>
+        <option value="netph">Sort: net / hour, high to low</option>
+        <option value="implied">Sort: implied value, high to low</option>
+        <option value="tvl">Sort: TVL, high to low</option>
+        <option value="odds">Sort: token odds, high to low</option>
+      </select>
+      <button id="reset">Reset</button>
+      <button id="csv">CSV</button>
+      <button id="json">JSON</button>
+      <button id="show-tests">Show the tests</button>
+    </div>
+    <div class="scen" id="scenario"></div>
+    <p class="statusline" id="statusline"></p>
+    <div style="overflow-x:auto">
+    <table id="board">
+      <thead><tr>
+        <th>#</th><th>Range</th><th>Protocol</th><th class="num">TVL</th><th class="num">7D</th>
+        <th>No-token age</th><th>Token odds</th><th class="num">If it launches</th>
+        <th class="num">Implied value · P25–P75</th><th>Verdict · net of fees</th><th class="num">Net / hour</th>
+      </tr></thead>
+      <tbody id="board-body"></tbody>
+    </table>
+    </div>
+  </section>
 
-<footer>
-  <p id="foot"></p>
-  <p>Source: sealed DefiLlama snapshot of <span id="asof"></span> &middot; model <span id="mver"></span></p>
-</footer>
+  <section id="detail-section" class="hidden">
+    <div id="detail"></div>
+  </section>
 
-<script src="data.js"></script>
+  <section id="comps-section">
+    <h2>Traded comps</h2>
+    <p class="sec-sub" id="comps-sub"></p>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Token of</th><th>Category</th><th class="num">TVL</th><th class="num">Market cap</th>
+      <th class="num">Cap / TVL</th><th class="num">The fit said</th><th class="num">Miss</th></tr></thead>
+      <tbody id="comps-body"></tbody>
+    </table>
+    </div>
+  </section>
+
+  <p class="foot" id="foot"></p>
+</div>
 <script src="model.js"></script>
 <script src="farm.js"></script>
+<script src="board.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
